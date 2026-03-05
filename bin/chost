@@ -1,0 +1,97 @@
+#!/bin/bash
+
+# Configuration
+HOSTS_FILE="/etc/hosts"
+BACKUP_FILE="/etc/hosts.bak"
+DEFAULT_IP="127.0.0.1"
+
+# Check for sudo/root privileges
+if [[ $EUID -ne 0 ]]; then
+   echo "Error: This script must be run with sudo."
+   exit 1
+fi
+
+show_help() {
+    echo "Usage: sudo chost [OPTIONS]"
+    echo ""
+    echo "Options:"
+    echo "  -h <domain>       Primary host (e.g., test.local)"
+    echo "  -s <subdomains>   Comma-separated subdomains (e.g., mail,www,api)"
+    echo "  -i <ip>           Custom IP address (Defaults to 127.0.0.1)"
+    echo "  -D                Delete the host and all related subdomains"
+    echo "  -r                Restore the last backup of /etc/hosts"
+    echo ""
+    echo "Example:"
+    echo "  sudo chost -h test.local -s mail,www"
+    echo "  sudo chost -h test.local -D"
+}
+
+# Parse Arguments
+while getopts "h:s:i:Dr" opt; do
+    case "$opt" in
+        h) HOST=$OPTARG ;;
+        s) SUBS=$OPTARG ;;
+        i) IP_ADDR=$OPTARG ;;
+        D) DELETE=true ;;
+        r) RESTORE=true ;;
+        *) show_help; exit 1 ;;
+    esac
+done
+
+# IP logic
+TARGET_IP=${IP_ADDR:-$DEFAULT_IP}
+
+# Function: Backup hosts file
+backup_hosts() {
+    cp "$HOSTS_FILE" "$BACKUP_FILE"
+}
+
+# 1. Restore Logic
+if [ "$RESTORE" = true ]; then
+    if [ -f "$BACKUP_FILE" ]; then
+        cp "$BACKUP_FILE" "$HOSTS_FILE"
+        echo "Successfully restored $HOSTS_FILE from $BACKUP_FILE"
+    else
+        echo "Error: No backup file found at $BACKUP_FILE"
+    fi
+    exit 0
+fi
+
+# Validate mandatory host parameter for other operations
+if [ -z "$HOST" ]; then
+    show_help
+    exit 1
+fi
+
+# 2. Delete Logic
+if [ "$DELETE" = true ]; then
+    backup_hosts
+    # Remove any line containing the domain (captures subdomains too)
+    sed -i '' "/[[:space:]]$HOST/d" "$HOSTS_FILE"
+    # Also handles subdomains strictly tied to that domain pattern
+    sed -i '' "/\.$HOST/d" "$HOSTS_FILE"
+    echo "Deleted $HOST and all its subdomains from $HOSTS_FILE"
+    exit 0
+fi
+
+# 3. Add Host / Subdomain Logic
+backup_hosts
+
+# Prepare list of entries to add
+ENTRIES=("$HOST")
+if [ -n "$SUBS" ]; then
+    IFS=',' read -ra ADDR <<< "$SUBS"
+    for s in "${ADDR[@]}"; do
+        ENTRIES+=("$s.$HOST")
+    done
+fi
+
+for entry in "${ENTRIES[@]}"; do
+    # Check if entry already exists
+    if grep -qE "\s$entry(\s|$)" "$HOSTS_FILE"; then
+        echo "Skipping: $entry already exists."
+    else
+        echo -e "$TARGET_IP\t$entry" >> "$HOSTS_FILE"
+        echo "Added: $TARGET_IP $entry"
+    fi
+done

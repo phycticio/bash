@@ -1,0 +1,49 @@
+.TH CHOST 1 "March 2026" "1.0" "CHOST User Manual"
+.SH NAME
+chost \- Manage local host entries in /etc/hosts with backup and restore support.
+.SH SYNOPSIS
+.B sudo chost
+[\fB\-h\fR \fIdomain\fR] [\fB\-s\fR \fIsubdomains\fR] [\fB\-i\fR \fIip\fR] [\fB\-D\fR] [\fB\-r\fR]
+.SH DESCRIPTION
+.B chost
+is a utility script designed for macOS to quickly add or remove entries from the /etc/hosts file. It automatically creates a backup (/etc/hosts.bak) before any modification and supports one-level restoration.
+.SH OPTIONS
+.TP
+.BI \-h " domain"
+Specifies the primary host domain (e.g., mysite.local). This is a mandatory parameter for adding or deleting entries.
+.TP
+.BI \-s " subdomains"
+A comma-separated list of subdomains to be prefixed to the primary host.
+Example: \fB\-s "mail,www,api"\fR will create mail.domain, www.domain, and api.domain.
+.TP
+.BI \-i " ip"
+Specifies a custom IP address for the entries. If not provided, it defaults to \fB127.0.0.1\fR.
+.TP
+.B \-D
+Delete mode. Removes the primary host and any line containing a subdomain associated with that host from /etc/hosts.
+.TP
+.B \-r
+Restore mode. Replaces the current /etc/hosts with the last backup created (/etc/hosts.bak).
+.SH EXAMPLES
+.IP "Add a simple local host:"
+sudo chost \-h myapp.local
+.IP "Add a host with multiple subdomains:"
+sudo chost \-h myapp.local \-s "www,db,mail"
+.IP "Add a host pointing to a specific IP:"
+sudo chost \-h server.local \-i 192.168.1.50
+.IP "Delete a host and all its subdomains:"
+sudo chost \-h myapp.local \-D
+.IP "Restore the previous version of the hosts file:"
+sudo chost \-r
+.SH FILES
+.I /etc/hosts
+.RS
+The system hosts file.
+.RE
+.I /etc/hosts.bak
+.RS
+The last backup created before the most recent modification.
+.SH BUGS
+On macOS, this script uses 'sed -i ""' which is specific to BSD sed.
+.SH AUTHOR
+@phycticio
